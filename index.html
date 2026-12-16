@@ -706,7 +706,7 @@ details.more>.fields{padding-bottom:14px}
     if (q) {
       const has = (arr) => key(arr.join(" ")).includes(q);
       const cl = D.clients.filter((r) => has([r.c.nama, r.c.kontak, r.c.wa, r.c.kota, r.c.email, r.c.catatan])).sort((a, b) => byName(a.c.nama, b.c.nama));
-      const od = D.orders.filter((r) => has([r.o.klien, r.o.produk, r.o.catatan, r.o.tahap, r.o.mitra, r.o.pic])).sort((a, b) => Number(a.i.closed) - Number(b.i.closed) || String(b.o.tglMasuk).localeCompare(String(a.o.tglMasuk)));
+      const od = D.orders.filter((r) => has([r.o.klien, r.o.produk, r.o.kategori, r.o.catatan, r.o.tahap, r.o.mitra, r.o.pic])).sort((a, b) => Number(a.i.closed) - Number(b.i.closed) || String(b.o.tglMasuk).localeCompare(String(a.o.tglMasuk)));
       area.innerHTML = cl.length || od.length
         ? group("Klien", cl.slice(0, 60), clientRow) + group("Order", od.slice(0, 60), orderRow)
         : emptyBox("Tidak ada yang cocok", 'Tidak ada klien atau order yang cocok dengan "' + esc(S.q.trim()) + '". Klien baru? Catat lewat tombol Inquiry baru.');
@@ -1056,6 +1056,10 @@ details.more>.fields{padding-bottom:14px}
     if (has(b, "p", "pembayaran")) h += fSeg("p.pembayaran", lab(b, "p", "pembayaran", "Pembayaran"), L.pembayaran || [], o.pembayaran);
     h += '<h3 class="section-t">Produk &amp; harga</h3>';
     h += fInput("p.produk", "Produk", o.produk, { ph: "mis. Card holder + pouch, deboss logo" });
+    // Kategori hanya muncul kalau sheet brand itu memang punya kolomnya.
+    // Dipasang lebih dulu daripada backend-nya dengan sengaja: has() menjaga,
+    // jadi brand yang belum dimigrasi sekadar tidak menampilkannya.
+    if (has(b, "p", "kategori")) h += fSelect("p.kategori", lab(b, "p", "kategori", "Kategori"), L.kategori || [], o.kategori);
     h += priceFields(b, o);
     h += '<details class="more"><summary>Data lain <span class="c">' + (moreSum || "tanggal, segmen, PIC, sumber") + '</span></summary><div class="fields">' +
       '<div class="g2 even">' + fDate("p.deadline", lab(b, "p", "deadline", "Tgl acara / deadline"), o.deadline) +
@@ -1110,6 +1114,7 @@ details.more>.fields{padding-bottom:14px}
     h += fSeg("p.segmen", lab(b, "p", "segmen", "Segmen"), L.segmen || [], "", { keep: true });
     h += fSelect("p.sumber", lab(b, "p", "sumber", "Sumber"), L.sumber || [], "");
     h += fInput("p.produk", "Produk (bila sudah tahu)", "", { ph: "mis. Tumbler custom logo" });
+    if (has(b, "p", "kategori")) h += fSelect("p.kategori", lab(b, "p", "kategori", "Kategori"), L.kategori || [], "");
     h += priceFields(b, {});
     h += fArea("p.catatan", "Langkah berikutnya / catatan", "", { ph: "mis. Minta katalog, kirim pricelist besok" });
     h += fDate("k.kontakBerikutnya", "Hubungi klien lagi", addDays(t, 1), { chips: true, emptyHint: "Kosong: klien tidak akan muncul di daftar Hubungi hari ini." });
