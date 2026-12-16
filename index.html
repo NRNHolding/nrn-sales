@@ -12,6 +12,7 @@
 /* Same system as Logbook Client: one-column worklist, sticky header, today strip, tabs, rows in one ledger sheet, bottom sheets for editing. Accent = ballpoint-pen blue. */
 :root{
   --bg:#F1F4F3; --surface:#FFFFFF; --sunken:#E7ECEA; --hover:#F6F8F7; --ink:#17201E; --muted:#5B6764; --line:#D8DFDD;
+  --tepi2:rgba(23,32,30,.32);
   --pen:#2A44B0; --pen-soft:#E5E9FA; --on-pen:#FFFFFF;
   --late:#B5311B; --late-soft:#FBE6E1; --on-late:#FFFFFF;
   --today:#955700; --today-soft:#FBEED7;
@@ -27,6 +28,7 @@
 @media (prefers-color-scheme: dark){
   :root{
     --bg:#0E1312; --surface:#161D1C; --sunken:#1E2826; --hover:#1B2321; --ink:#E4EBE9; --muted:#97A4A1; --line:#2A3533;
+    --tepi2:rgba(228,235,233,.34);
     --pen:#95A8FF; --pen-soft:#1F2848; --on-pen:#0E1312;
     --late:#FF8C75; --late-soft:#3A1E18; --on-late:#1A0905;
     --today:#F0B652; --today-soft:#35290F;
@@ -124,7 +126,23 @@ main{display:grid;gap:16px;padding-top:16px;padding-bottom:calc(96px + env(safe-
 .quick.two{justify-content:center}
 .quick.two a{flex:0 0 40px;min-height:40px}
 .quick.two a + a{border-top:1px solid var(--line)}
-.tabs-scroll{overflow-x:auto;scrollbar-width:none;margin-left:-16px;margin-right:-16px;padding-left:16px;padding-right:16px}
+/* Baris tab ini 571px di layar 375px: dua tab terakhir tak terlihat dan
+   scrollbar-nya sengaja disembunyikan, jadi tanpa tanda apa pun tidak ada
+   yang tahu barisnya bisa digeser. Empat lapisan: dua penutup warna latar
+   yang ikut menggulung (local) dan dua bayangan yang diam di tepi (scroll),
+   jadi bayangannya hilang sendiri begitu digeser mentok ke sisi itu.
+   Lapisan digambar DI BELAKANG isi, jadi ini memberi bayangan tepi, bukan
+   memudarkan teks tabnya. */
+.tabs-scroll{overflow-x:auto;scrollbar-width:none;margin-left:-16px;margin-right:-16px;padding-left:16px;padding-right:16px;
+  background-image:linear-gradient(to right,var(--bg),transparent 16px),
+    linear-gradient(to left,var(--bg),transparent 16px),
+    linear-gradient(to right,var(--tepi2),transparent 13px),
+    linear-gradient(to left,var(--tepi2),transparent 13px);
+  background-position:0 0,100% 0,0 0,100% 0;
+  background-repeat:no-repeat;
+  background-size:24px 100%,24px 100%,15px 100%,15px 100%;
+  background-attachment:local,local,scroll,scroll;
+  background-clip:padding-box}
 .tabs-scroll::-webkit-scrollbar{display:none}
 .tabs{display:flex;gap:6px;width:max-content}
 .tab{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:transparent;cursor:pointer;font-weight:500;font-size:14px;white-space:nowrap}
