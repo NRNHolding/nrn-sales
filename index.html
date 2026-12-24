@@ -519,9 +519,13 @@ details.more>.fields{padding-bottom:14px}
                || pics.find((pp) => String(pp).trim().toLowerCase().split(/[\s.]+/)[0] === depan);
     S.namaDipatok = true;
     if (!cocok) return;
+    // Identitasnya dipatok -- itu dia, dan tidak bisa menyamar jadi
+    // orang lain. Tapi tampilannya TIDAK disaring ke namanya sendiri:
+    // satu orang brand memegang seluruh pipeline brandnya, termasuk
+    // yang PIC-nya rekan setimnya. Saringan orangnya tetap hidup
+    // kalau dia mau mempersempit sendiri.
     S.me = cocok; store.set("rove-me", cocok);
-    S.who = cocok; store.set("rove-who", cocok);
-    S.kunciOrang = true;
+    S.who = ""; store.set("rove-who", "");
   }
 
   function call(action, payload) {
@@ -640,7 +644,7 @@ details.more>.fields{padding-bottom:14px}
     store.del("rove-token"); store.del("sp-cache");
       // Tanpa ini, boot() berikutnya langsung masuk lagi lewat hub dan
       // "Keluar" terlihat tidak melakukan apa pun.
-      S.kunciOrang = false; S.namaDipatok = false;
+      S.namaDipatok = false;
       try { localStorage.removeItem("nrnSesi"); } catch (e) {}
     S.token = null; S.data = null; S.status = "loading";
     closeScrims(); showAuth(msg);
@@ -741,8 +745,6 @@ details.more>.fields{padding-bottom:14px}
     $("#who").value = S.who || "";
     // Dipatok dari sesi hub: tidak ada yang bisa dipilih, jadi jangan sodorkan
     // kotak pilihan yang tidak melakukan apa-apa.
-    $("#who").disabled = !!S.kunciOrang;
-    $("#who").title = S.kunciOrang ? "Terkunci ke akunmu di NRN Hub." : "";
     setNum("#nContact", D.contact.length); setNum("#nStuck", D.stuck.length); setNum("#nRun", D.running.length);
     $("#sumLine").innerHTML = "<span>Nilai order berjalan</span><b class=\"mono\">" + rp(D.nilai) + "</b>" +
       (D.week ? "<span>· " + D.week + " klien dijadwalkan dihubungi minggu ini</span>" : "") +
