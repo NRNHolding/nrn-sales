@@ -1454,7 +1454,14 @@ body.versiAda{padding-top:var(--vb,0px)}
   $("#btnRefresh").addEventListener("click", () => refresh(false));
   $("#btnSettings").addEventListener("click", openSettings);
   $("#sReload").addEventListener("click", async () => { await refresh(false); openSettings(); toast("Data dimuat ulang."); });
-  $("#logout").addEventListener("click", () => { const t = S.token; call("logout", { token: t }).catch(() => {}); signOutLocal(""); });
+  // Lewat hub, token Sales Pipeline itu MILIK BERSAMA semua brand. Mengirim
+  // logout akan membatalkannya untuk semua orang sekaligus. Hub sudah
+  // menolaknya lewat daftar-putih aksi, tapi jangan bergantung pada satu
+  // lapis saja -- yang lewat hub cukup membuang sesinya sendiri.
+  $("#logout").addEventListener("click", () => {
+    if (!lewatHub()) { const t = S.token; call("logout", { token: t }).catch(() => {}); }
+    signOutLocal("");
+  });
   $("#btnAdd").addEventListener("click", () => { if (!S.data) return; if (S.tab === "clients") openNewClient(); else openNew(""); });
 
   document.addEventListener("click", (ev) => {
@@ -1545,7 +1552,11 @@ body.versiAda{padding-top:var(--vb,0px)}
     closeScrims();
   });
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && S.token && S.data && !S.ed && Date.now() - S.loadedAt > 30000) refresh(true);
+    // Syarat S.token ditulis waktu semua orang masih punya kode akses. Yang
+    // masuk lewat hub tidak pernah punya token, jadi dulu penyegaran ini
+    // tidak pernah jalan untuk mereka: datanya diam di angka lama sampai
+    // tombol muat ulang ditekan.
+    if (document.visibilityState === "visible" && (S.token || lewatHub()) && S.data && !S.ed && Date.now() - S.loadedAt > 30000) refresh(true);
   });
 
   /* ---------- start ---------- */
@@ -1562,7 +1573,7 @@ body.versiAda{padding-top:var(--vb,0px)}
      Beda dengan ROVE HUB: app ini tidak punya service worker, jadi versi lama
      bertahan selama tabnya terbuka, bukan sampai perangkatnya dipasangi versi
      baru. Membuka tab baru tetap mengambil yang terbaru. */
-  const VERSI = "20261224-131724";
+  const VERSI = "20261224-145822";
   let _vBaru = "", _vUnduh = 0, _vGagal = "", _vInfo = "", _vCat = null;
 
   function versiTeks(v) {

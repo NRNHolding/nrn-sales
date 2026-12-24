@@ -1,5 +1,11 @@
 [
   {
+    "v": "20261224-145822",
+    "isi": [
+      "Data menyegarkan diri sendiri lagi saat kamu kembali ke tab, bukan cuma waktu tombol muat ulang ditekan."
+    ]
+  },
+  {
     "v": "20261224-131724",
     "isi": [
       "Baris versi di Pengaturan tidak lagi menulis \"Sudah versi terbaru\" padahal ajakan updatenya sedang tampil."
