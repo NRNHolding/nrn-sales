@@ -495,24 +495,10 @@ details.more>.fields{padding-bottom:14px}
     } catch (e) { return null; }
   }
 
-  // Dipakai boot() sebelum gerbang kode akses ditampilkan.
-  async function masukLewatHub() {
-    const sesi = sesiHub();
-    if (!sesi) return false;
-    let j;
-    try {
-      const r = await fetch(HUB_API + "?action=salesKode&sesi=" + encodeURIComponent(sesi.t));
-      j = await r.json();
-    } catch (e) { return false; }
-    if (!j || !j.success || !j.kode) return false;
-
-    try {
-      const r = await call("login", { pin: j.kode, label: deviceLabel() });
-      S.token = r.token; store.set("rove-token", r.token);
-    } catch (e) { return false; }
-
-    return true;
-  }
+  // Ada sesi hub = lewat hub. Tim brand tidak punya kode akses sama sekali:
+  // hub yang memegang kodenya di server, mengambilkan datanya, dan menyaring
+  // ke brand orangnya sebelum apa pun sampai ke sini.
+  const lewatHub = () => !!sesiHub();
 
   // Namanya dipatok dari sesi hub, bukan dipilih sendiri di perangkat.
   // Dicocokkan longgar ke daftar PIC: nama di sheet Akses boleh lebih panjang
@@ -539,8 +525,14 @@ details.more>.fields{padding-bottom:14px}
   }
 
   function call(action, payload) {
-    const req = JSON.stringify(Object.assign({ action: action, token: S.token }, payload || {}));
-    return fetch(API_URL, { method: "POST", body: req })
+    // Lewat hub: tidak ada token Sales Pipeline di browser ini, dan tidak
+    // perlu ada. Hub yang menyimpan kodenya dan yang membatasi brandnya.
+    const sh = sesiHub();
+    const url = sh ? HUB_API : API_URL;
+    const req = sh
+      ? JSON.stringify(Object.assign({ type: "salesApi", aksi: action, sesi: sh.t }, payload || {}))
+      : JSON.stringify(Object.assign({ action: action, token: S.token }, payload || {}));
+    return fetch(url, { method: "POST", body: req })
       .then(
         (res) => res.text(),
         // Dua argumen, bukan .catch() di ujung: cuma kegagalan jaringan yang mendarat
@@ -1526,17 +1518,9 @@ details.more>.fields{padding-bottom:14px}
       S.wantBiz = String(p.get("biz") || p.get("brand") || "");
       if (S.wantBiz && S.data) { applyWantBiz(); render(); }
     } catch (e) {}
-    if (!S.token) {
-      // Gerbang kode akses hanya muncul kalau hub tidak bisa menolong.
-      $("#authText").textContent = "Menyambungkan lewat NRN Hub\u2026";
-      masukLewatHub().then((ok) => {
-        if (!ok) { showAuth(); return; }
-        const c = loadCache();
-        if (c) { S.data = c; S.status = "ready"; }
-        showApp(); render(); refresh(true);
-      });
-      return;
-    }
+    // Gerbang kode akses cuma untuk yang TIDAK lewat hub: pengelola dengan
+    // kode utama, dan siapa pun yang membuka halaman ini tanpa masuk di hub.
+    if (!lewatHub() && !S.token) { showAuth(); return; }
     const cache = loadCache();
     if (cache) { S.data = cache; S.status = "ready"; }
     showApp(); render(); refresh(true);
