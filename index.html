@@ -582,7 +582,11 @@ details.more>.fields{padding-bottom:14px}
     try { setData(await call("data")); }
     catch (e) {
       if (e.code === "auth") { signOutLocal(e.message); return; }
-      if (S.data) { S.offline = !!e.net; if (!quiet) toast(e.message); }
+      // `quiet` hanya untuk kedipan jaringan di muat pertama. Galat dari
+      // server SELALU ditampilkan: boot memanggil refresh(true), jadi
+      // menelannya di situ berarti galat muat pertama tidak pernah
+      // sampai ke layar sama sekali -- yang terlihat cuma data basi.
+      if (S.data) { S.offline = !!e.net; if (!quiet || !e.net) toast(e.message); }
       else { S.status = "error"; S.err = e.message; }
     } finally { b.classList.remove("spin"); }
     render();
