@@ -397,7 +397,7 @@ body.versiAda{padding-top:var(--vb,0px)}
     </div>
     <div class="fields">
       <div class="field"><span>Kamu siapa?</span><div class="seg" id="sMe" role="radiogroup" aria-label="Kamu siapa?"></div></div>
-      <p class="hint">Dipakai sebagai PIC otomatis saat mencatat inquiry baru, dan sebagai pilihan awal filter tugas di atas.</p>
+      <p class="hint" id="sMeHint">Dipakai sebagai PIC otomatis saat mencatat inquiry baru, dan sebagai pilihan awal filter tugas di atas.</p>
       <h3 class="section-t">Spreadsheet</h3>
       <div class="setrow">
         <span id="sSheets" style="display:contents"></span>
@@ -544,6 +544,7 @@ body.versiAda{padding-top:var(--vb,0px)}
     // yang PIC-nya rekan setimnya. Saringan orangnya tetap hidup
     // kalau dia mau mempersempit sendiri.
     S.me = cocok; store.set("rove-me", cocok);
+    S.meDariHub = true;
     S.who = ""; store.set("rove-who", "");
   }
 
@@ -663,7 +664,7 @@ body.versiAda{padding-top:var(--vb,0px)}
     store.del("rove-token"); store.del("sp-cache");
       // Tanpa ini, boot() berikutnya langsung masuk lagi lewat hub dan
       // "Keluar" terlihat tidak melakukan apa pun.
-      S.namaDipatok = false;
+      S.namaDipatok = false; S.meDariHub = false;
       try { localStorage.removeItem("nrnSesi"); } catch (e) {}
     S.token = null; S.data = null; S.status = "loading";
     closeScrims(); showAuth(msg);
@@ -1396,8 +1397,17 @@ body.versiAda{padding-top:var(--vb,0px)}
   /* ---------- pengaturan ---------- */
   function openSettings() {
     const pics = allPics();
-    $("#sMe").innerHTML = pics.map((p) => '<button class="chip" type="button" role="radio" aria-checked="' + (p === S.me) + '" data-me="' + esc(p) + '">' + esc(p) + "</button>").join("") +
-      '<button class="chip" type="button" role="radio" aria-checked="' + !S.me + '" data-me="">Tidak dipilih</button>';
+    // Identitas yang datang dari sesi hub ditampilkan terkunci. Dulu chip-nya
+    // masih bisa dipencet, padahal patokNamaHub mengembalikannya ke nama
+    // pemilik sesi tiap halaman dibuka -- kontrol yang diam-diam balik
+    // sendiri lebih membingungkan daripada yang jelas-jelas dikunci.
+    if (S.meDariHub) {
+      $("#sMe").innerHTML = '<span class="chip" aria-current="true">' + esc(S.me) + "</span>";
+      $("#sMeHint").textContent = "Diambil dari akunmu di NRN Hub, jadi tidak bisa diganti di sini. Untuk mencatat inquiry atas nama rekan setim, ganti PIC-nya di formulir inquiry.";
+    } else {
+      $("#sMe").innerHTML = pics.map((p) => '<button class="chip" type="button" role="radio" aria-checked="' + (p === S.me) + '" data-me="' + esc(p) + '">' + esc(p) + "</button>").join("") +
+        '<button class="chip" type="button" role="radio" aria-checked="' + !S.me + '" data-me="">Tidak dipilih</button>';
+    }
     $("#sSheets").innerHTML = okBiz().filter((b) => b.url).map((b) => '<a class="btn sm" href="' + esc(b.url) + '" target="_blank" rel="noopener noreferrer">Buka sheet ' + esc(b.name) + "</a>").join("");
     const bad = S.data ? S.data.bisnis.filter((b) => !b.ok).map((b) => b.name + ": " + b.error).join(" ") : "";
     $("#sAdmin").hidden = !(S.data && S.data.scope === "all");
@@ -1552,7 +1562,7 @@ body.versiAda{padding-top:var(--vb,0px)}
      Beda dengan ROVE HUB: app ini tidak punya service worker, jadi versi lama
      bertahan selama tabnya terbuka, bukan sampai perangkatnya dipasangi versi
      baru. Membuka tab baru tetap mengambil yang terbaru. */
-  const VERSI = "20261224-125531";
+  const VERSI = "20261224-131440";
   let _vBaru = "", _vUnduh = 0, _vGagal = "", _vInfo = "", _vCat = null;
 
   function versiTeks(v) {
