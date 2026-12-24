@@ -754,14 +754,18 @@ details.more>.fields{padding-bottom:14px}
   }
   function renderBizbar() {
     const bar = $("#bizbar"), warn = $("#bizWarn");
-    if (!multi()) { bar.hidden = true; warn.hidden = true; return; }
+    // Pesan galat brand dihitung DULUAN. Dulu baris di bawah pulang lebih
+    // dulu kalau cuma ada satu brand -- dan sejak hub menyaring ke brand
+    // orangnya, itu SELALU terjadi. Sheet yang gagal dimuat jadi layar
+    // kosong tanpa sepatah keterangan pun.
+    const bad0 = S.data ? S.data.bisnis.filter((b) => !b.ok) : [];
+    warn.hidden = !bad0.length;
+    warn.textContent = bad0.map((b) => b.name + ": " + b.error).join(" ");
+    if (!multi()) { bar.hidden = true; return; }
     const opts = [["all", "Semua", true]].concat(S.data.bisnis.map((b) => [b.key, b.name, b.ok]));
     bar.hidden = false;
     bar.innerHTML = opts.map((x) => '<button class="tab" role="tab" type="button" data-biz="' + esc(x[0]) + '" aria-selected="' + (S.biz === x[0]) + '">' + esc(x[1]) +
       (x[2] ? "" : ' <span class="warn" title="Belum tersambung">!</span>') + "</button>").join("");
-    const bad = S.data.bisnis.filter((b) => !b.ok && inView(b));
-    warn.hidden = !bad.length;
-    warn.textContent = bad.map((b) => b.name + ": " + b.error).join(" ");
   }
   function setNum(sel, v) { const el = $(sel); el.textContent = v; el.classList.toggle("zero", v === 0); }
 
