@@ -281,6 +281,24 @@ details.more>.fields{padding-bottom:14px}
 .bz{display:inline-flex;align-items:center;padding:2px 7px;border-radius:6px;background:var(--sunken);color:var(--muted);font:600 11.5px/1.4 var(--f-body);letter-spacing:.02em;white-space:nowrap}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:40;width:max-content;max-width:min(92vw,480px);padding:12px 16px;border-radius:12px;background:var(--ink);color:var(--surface);font-size:14px;box-shadow:var(--shadow)}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+.lnk{border:0;background:none;padding:0;font:inherit;color:var(--ink);text-decoration:underline;cursor:pointer}
+/* ---- ajakan update, meniru ROVE HUB: pita selebar layar di atas yang tidak bisa ditutup ---- */
+#versiBar{position:fixed;inset:0 0 auto 0;z-index:90;background:#F6C344;color:#2A2206;display:flex;gap:10px;
+  align-items:center;justify-content:center;flex-wrap:wrap;padding:10px 14px;font-size:14px;font-weight:600;
+  box-shadow:0 1px 0 rgba(0,0,0,.14)}
+#versiBar button{border:0;border-radius:999px;padding:7px 14px;font:inherit;font-weight:700;cursor:pointer;background:#2A2206;color:#F6C344}
+#versiBar button.sekunder{background:rgba(42,34,6,.12);color:#2A2206}
+#versiBar button[disabled]{opacity:.6;cursor:default}
+#versiBar .vg{flex-basis:100%;text-align:center;font-weight:500;color:#5C4B07}
+body.versiAda{padding-top:var(--vb,0px)}
+#versiCat{margin:auto;border:0;border-radius:18px;padding:20px;width:min(520px,calc(100vw - 24px));max-height:80vh;
+  overflow:auto;background:var(--surface);color:var(--ink)}
+#versiCat::backdrop{background:rgba(0,0,0,.45)}
+#versiCat .vA{display:flex;align-items:center;gap:12px}
+#versiCat h2{margin:0;flex:1;font-size:20px}
+#versiCat .vA button{border:1px solid var(--line);background:var(--sunken);color:var(--ink);border-radius:10px;padding:6px 12px;font:inherit;cursor:pointer}
+#versiCat h3{margin:16px 0 4px;font-size:13px;color:var(--muted);font-weight:700}
+#versiCat ul{margin:4px 0 0;padding-left:18px;line-height:1.55}
 </style>
 </head>
 <body>
@@ -386,6 +404,7 @@ details.more>.fields{padding-bottom:14px}
         <button class="btn sm" type="button" id="sReload">Muat ulang data</button>
       </div>
       <p class="hint" id="sLoaded"></p>
+      <p class="hint" id="sVersi"></p>
       <div id="sAdmin" hidden>
         <h3 class="section-t">Kode akses per brand</h3>
         <p class="hint">Tim brand masuk dengan kode brandnya dan hanya melihat pipeline brand itu. Kode utama (yang kamu pakai sekarang) tetap membuka semua.</p>
@@ -1384,6 +1403,7 @@ details.more>.fields{padding-bottom:14px}
     $("#sAdmin").hidden = !(S.data && S.data.scope === "all");
     if (!$("#sAdmin").hidden) loadAdmin();
     $("#sLoaded").textContent = (S.loadedAt ? "Data dimuat " + new Date(S.loadedAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) + ". Data otomatis dimuat ulang saat aplikasi dibuka lagi." : "") + (bad ? " " + bad : "");
+    versiBaris();
     openScrim("#sScrim");
   }
   async function loadAdmin() {
@@ -1519,6 +1539,135 @@ details.more>.fields{padding-bottom:14px}
   });
 
   /* ---------- start ---------- */
+
+  /* ================= VERSI & AJAKAN UPDATE =================
+     Meniru ROVE HUB. Versi dicap di dalam berkas ini; versi.txt di sebelahnya
+     ditanya tanpa cache. Kalau ada yang lebih baru, muncul pita yang TIDAK BISA
+     ditutup -- user: "tombol update app kalau bisa yang keliatan bgt ya posisinya".
+
+     Yang sedang jalan tetap dipakai sampai tombolnya dipencet. Halaman tidak
+     pernah memuat ulang sendiri: inquiry yang sedang diketik akan hilang kalau
+     halaman ditukar di tengah jalan.
+
+     Beda dengan ROVE HUB: app ini tidak punya service worker, jadi versi lama
+     bertahan selama tabnya terbuka, bukan sampai perangkatnya dipasangi versi
+     baru. Membuka tab baru tetap mengambil yang terbaru. */
+  const VERSI = "20261224-125405";
+  let _vBaru = "", _vUnduh = 0, _vGagal = "", _vInfo = "", _vCat = null;
+
+  function versiTeks(v) {
+    const m = /^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)/.exec(String(v || ""));
+    return m ? m[3] + "/" + m[2] + "/" + m[1] + " " + m[4] + "." + m[5] : String(v || "");
+  }
+  // Hanya cap waktu yang sah dan benar-benar lebih baru. Tanpa penjagaan ini,
+  // versi.txt yang kosong atau salah bentuk memunculkan ajakan update selamanya.
+  function versiSet(t) {
+    t = String(t || "").trim();
+    _vBaru = (VERSI !== "-" && /^\d{8}-\d{6}$/.test(t) && t > VERSI) ? t : "";
+  }
+
+  function versiBaris() {
+    const el = $("#sVersi"); if (!el) return;
+    el.innerHTML = "Versi " + esc(versiTeks(VERSI)) +
+      ' \u00b7 <button class="lnk" type="button" id="versiCekBtn">' +
+      (_vBaru ? "Lihat update" : "Periksa pembaruan") + "</button>" +
+      (_vInfo ? " " + esc(_vInfo) : "");
+    const b = $("#versiCekBtn");
+    if (b) b.addEventListener("click", () => { _vBaru ? versiCatBuka() : versiCek(true); });
+  }
+
+  function versiPita() {
+    let bar = document.getElementById("versiBar");
+    if (!_vBaru) {
+      if (bar) bar.remove();
+      document.body.classList.remove("versiAda");
+      document.body.style.removeProperty("--vb");
+      return;
+    }
+    if (!bar) { bar = document.createElement("div"); bar.id = "versiBar"; document.body.appendChild(bar); }
+    bar.innerHTML =
+      "<span>Versi baru tersedia (" + esc(versiTeks(_vBaru)) + ").</span>" +
+      '<button class="sekunder" type="button" id="vLihat">Yang baru</button>' +
+      '<button type="button" id="vPasang"' + (_vUnduh ? " disabled" : "") + ">" +
+      (_vUnduh ? "Memasang\u2026" : "Update app") + "</button>" +
+      (_vGagal ? '<span class="vg">' + esc(_vGagal) + "</span>" : "");
+    $("#vLihat").addEventListener("click", versiCatBuka);
+    $("#vPasang").addEventListener("click", versiUpdate);
+    document.body.classList.add("versiAda");
+    document.body.style.setProperty("--vb", bar.offsetHeight + "px");
+  }
+
+  async function versiCek(manual) {
+    if (VERSI === "-") return;
+    if (manual) { _vInfo = "Memeriksa\u2026"; versiBaris(); }
+    try {
+      const r = await fetch("versi.txt?t=" + Date.now(), { cache: "no-store" });
+      if (!r.ok) throw new Error(r.status);
+      versiSet(await r.text());
+      if (manual) _vInfo = _vBaru ? "" : "Sudah versi terbaru.";
+      versiPita(); versiBaris();
+    } catch (e) {
+      if (manual) { _vInfo = "Tidak bisa memeriksa. Cek internet."; versiBaris(); }
+    }
+  }
+
+  async function versiUpdate() {
+    if (_vUnduh) return;
+    _vUnduh = 1; _vGagal = ""; versiPita();
+    try {
+      const r = await fetch("./?t=" + Date.now(), { cache: "no-store" });
+      if (!r.ok) throw new Error(r.status);
+      const t = await r.text();
+      const m = /const VERSI = "([^"]+)";/.exec(t);
+      // GitHub Pages sempat menyajikan halaman lama atau separuh terbit beberapa
+      // puluh detik sesudah versi.txt berganti. Memuat ulang di saat itu menukar
+      // versi yang sehat dengan yang belum siap, dan user tidak punya jalan balik.
+      if (!m || !(m[1] > VERSI) || !/<\/html>\s*$/.test(t)) {
+        _vUnduh = 0;
+        _vGagal = "Versi barunya belum siap. Coba lagi satu-dua menit lagi \u2014 yang sekarang tetap jalan.";
+        versiPita(); return;
+      }
+      const u = new URL(location.href);
+      u.searchParams.set("v", String(Date.now()));
+      location.replace(u.toString());
+    } catch (e) {
+      _vUnduh = 0;
+      _vGagal = "Gagal mengambil versi baru. Cek internet lalu coba lagi \u2014 yang sekarang tetap jalan.";
+      versiPita();
+    }
+  }
+
+  async function versiCatMuat() {
+    if (_vCat) return;
+    // catatan.txt, bukan .json: repo situs ini menolak berkas .json.
+    try {
+      const r = await fetch("catatan.txt?t=" + Date.now(), { cache: "no-store" });
+      const d = await r.json();
+      _vCat = Array.isArray(d) ? d.filter((x) => x && x.v && Array.isArray(x.isi)) : [];
+    } catch (e) { _vCat = []; }
+  }
+
+  async function versiCatBuka() {
+    await versiCatMuat();
+    let d = document.getElementById("versiCat"); if (d) d.remove();
+    d = document.createElement("dialog"); d.id = "versiCat";
+    const baru = (_vCat || []).filter((x) => x.v > VERSI);
+    const L = baru.length ? baru : (_vCat || []).slice(0, 1);
+    d.innerHTML =
+      '<div class="vA"><h2>Yang baru</h2><button type="button" data-tutup>Tutup</button></div>' +
+      (L.length
+        ? L.map((x) => "<h3>" + esc(versiTeks(x.v)) + "</h3><ul>" +
+            x.isi.map((s) => "<li>" + esc(String(s)) + "</li>").join("") + "</ul>").join("")
+        : "<p>Catatan perubahannya belum bisa dibaca. Updatenya tetap bisa dipasang.</p>");
+    document.body.appendChild(d);
+    d.querySelector("[data-tutup]").addEventListener("click", () => d.close());
+    d.addEventListener("close", () => d.remove());
+    d.showModal();
+  }
+
+  versiCek();
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) versiCek(); });
+
   (function boot() {
     try {
       // Dulu dibaca lewat jembatan Apps Script, yang asinkron. Di GitHub Pages
