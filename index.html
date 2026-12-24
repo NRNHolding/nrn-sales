@@ -480,6 +480,64 @@ details.more>.fields{padding-bottom:14px}
   // terhitung "simple request" dan tidak kena preflight CORS yang Apps Script
   // tidak balas. Menambahkan Content-Type: application/json akan mematahkannya.
   const API_URL = "https://script.google.com/macros/s/AKfycbwTQzkUQl2vRn1p797M9xQ6cCGrtzIZ-eOp2DFXzu-tYnwe1zr7tI-iRlf48TQHWzgY/exec";
+  // NRN Hub. Semua app NRN satu origin, jadi sesi hub (localStorage nrnSesi)
+  // sudah terbagi ke sini tanpa apa-apa. Yang belum terbagi adalah token Sales
+  // Pipeline: backendnya terpisah dan cuma mau membuat token dari kode akses.
+  // Jadi hub yang menitipkan kode tiap brand, dan halaman ini memintanya
+  // sesudah orangnya masuk di hub. Dari sisi penggunanya: satu login saja.
+  const HUB_API = "https://script.google.com/macros/s/AKfycbyxK1M5xtaXSUO2_J5wbVPsc5QYsEIuIxrFCpFttce-KvSuTV7rkb9NSRxye5cIS2QX/exec";
+  function sesiHub() {
+    try {
+      const v = JSON.parse(localStorage.getItem("nrnSesi") || "null");
+      if (!v || !v.t) return null;
+      if (v.x && Date.now() > Number(v.x)) return null;
+      return v;
+    } catch (e) { return null; }
+  }
+
+  // Dipakai boot() sebelum gerbang kode akses ditampilkan.
+  async function masukLewatHub() {
+    const sesi = sesiHub();
+    if (!sesi) return false;
+    let j;
+    try {
+      const r = await fetch(HUB_API + "?action=salesKode&sesi=" + encodeURIComponent(sesi.t));
+      j = await r.json();
+    } catch (e) { return false; }
+    if (!j || !j.success || !j.kode) return false;
+
+    try {
+      const r = await call("login", { pin: j.kode, label: deviceLabel() });
+      S.token = r.token; store.set("rove-token", r.token);
+    } catch (e) { return false; }
+
+    return true;
+  }
+
+  // Namanya dipatok dari sesi hub, bukan dipilih sendiri di perangkat.
+  // Dicocokkan longgar ke daftar PIC: nama di sheet Akses boleh lebih panjang
+  // ("Kartika R.") daripada yang dipakai di spreadsheet pipeline ("Kartika").
+  // Kalau tidak ada yang cocok, JANGAN dipatok ke nama yang tidak ada di
+  // daftar -- itu menyaring semuanya jadi kosong tanpa penjelasan apa pun.
+  function patokNamaHub() {
+    if (S.namaDipatok) return;
+    // Dari sesi hub di localStorage, bukan dari jawaban rute: rute cuma
+    // dipanggil saat login pertama, sedangkan ini harus berlaku tiap buka.
+    const sesi = sesiHub();
+    if (!sesi || !sesi.nama) return;
+    const pics = allPics();
+    if (!pics.length) return;
+    const nm = String(sesi.nama).trim().toLowerCase();
+    const depan = nm.split(/[\s.]+/)[0];
+    const cocok = pics.find((pp) => String(pp).trim().toLowerCase() === nm)
+               || pics.find((pp) => String(pp).trim().toLowerCase().split(/[\s.]+/)[0] === depan);
+    S.namaDipatok = true;
+    if (!cocok) return;
+    S.me = cocok; store.set("rove-me", cocok);
+    S.who = cocok; store.set("rove-who", cocok);
+    S.kunciOrang = true;
+  }
+
   function call(action, payload) {
     const req = JSON.stringify(Object.assign({ action: action, token: S.token }, payload || {}));
     return fetch(API_URL, { method: "POST", body: req })
@@ -584,6 +642,10 @@ details.more>.fields{padding-bottom:14px}
   }
   function signOutLocal(msg) {
     store.del("rove-token"); store.del("sp-cache");
+      // Tanpa ini, boot() berikutnya langsung masuk lagi lewat hub dan
+      // "Keluar" terlihat tidak melakukan apa pun.
+      S.kunciOrang = false; S.namaDipatok = false;
+      try { localStorage.removeItem("nrnSesi"); } catch (e) {}
     S.token = null; S.data = null; S.status = "loading";
     closeScrims(); showAuth(msg);
   }
@@ -675,11 +737,16 @@ details.more>.fields{padding-bottom:14px}
     $("#tabs").innerHTML = "";
     if (!S.data) { renderList(null); return; }
     const D = (S.D = derive());
+    patokNamaHub();
     const pics = allPics();
     renderBizbar();
     $("#todayLabel").textContent = long(D.t);
     $("#who").innerHTML = '<option value="">Semua tim</option>' + pics.map((p) => "<option" + (p === S.who ? " selected" : "") + ">" + esc(p) + "</option>").join("");
     $("#who").value = S.who || "";
+    // Dipatok dari sesi hub: tidak ada yang bisa dipilih, jadi jangan sodorkan
+    // kotak pilihan yang tidak melakukan apa-apa.
+    $("#who").disabled = !!S.kunciOrang;
+    $("#who").title = S.kunciOrang ? "Terkunci ke akunmu di NRN Hub." : "";
     setNum("#nContact", D.contact.length); setNum("#nStuck", D.stuck.length); setNum("#nRun", D.running.length);
     $("#sumLine").innerHTML = "<span>Nilai order berjalan</span><b class=\"mono\">" + rp(D.nilai) + "</b>" +
       (D.week ? "<span>· " + D.week + " klien dijadwalkan dihubungi minggu ini</span>" : "") +
@@ -1459,7 +1526,17 @@ details.more>.fields{padding-bottom:14px}
       S.wantBiz = String(p.get("biz") || p.get("brand") || "");
       if (S.wantBiz && S.data) { applyWantBiz(); render(); }
     } catch (e) {}
-    if (!S.token) { showAuth(); return; }
+    if (!S.token) {
+      // Gerbang kode akses hanya muncul kalau hub tidak bisa menolong.
+      $("#authText").textContent = "Menyambungkan lewat NRN Hub\u2026";
+      masukLewatHub().then((ok) => {
+        if (!ok) { showAuth(); return; }
+        const c = loadCache();
+        if (c) { S.data = c; S.status = "ready"; }
+        showApp(); render(); refresh(true);
+      });
+      return;
+    }
     const cache = loadCache();
     if (cache) { S.data = cache; S.status = "ready"; }
     showApp(); render(); refresh(true);
