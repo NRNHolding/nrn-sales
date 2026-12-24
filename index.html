@@ -1562,7 +1562,7 @@ body.versiAda{padding-top:var(--vb,0px)}
      Beda dengan ROVE HUB: app ini tidak punya service worker, jadi versi lama
      bertahan selama tabnya terbuka, bukan sampai perangkatnya dipasangi versi
      baru. Membuka tab baru tetap mengambil yang terbaru. */
-  const VERSI = "20261224-131440";
+  const VERSI = "20261224-131724";
   let _vBaru = "", _vUnduh = 0, _vGagal = "", _vInfo = "", _vCat = null;
 
   function versiTeks(v) {
@@ -1614,6 +1614,11 @@ body.versiAda{padding-top:var(--vb,0px)}
       const r = await fetch("versi.txt?t=" + Date.now(), { cache: "no-store" });
       if (!r.ok) throw new Error(r.status);
       versiSet(await r.text());
+      // Pemeriksaan yang berjalan sendiri (saat tab dilihat lagi) juga harus
+      // menghapus pesan lamanya. Tanpa ini, "Sudah versi terbaru." dari
+      // pemeriksaan manual sebelumnya tetap terbaca di sebelah ajakan update
+      // yang baru muncul -- dua kalimat yang saling membantah di satu baris.
+      if (_vBaru) _vInfo = "";
       if (manual) _vInfo = _vBaru ? "" : "Sudah versi terbaru.";
       versiPita(); versiBaris();
     } catch (e) {
